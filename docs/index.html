@@ -1,0 +1,998 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Corrigo AI Automation Center</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🤖</text></svg>">
+<style>
+  :root {
+    --primary: #6366f1;
+    --primary-dark: #4f46e5;
+    --success: #22c55e;
+    --warning: #f59e0b;
+    --danger: #ef4444;
+    --info: #3b82f6;
+    --bg: #f0f2f5;
+    --card: #ffffff;
+    --text: #1a1a2e;
+    --text-secondary: #6b7280;
+    --border: #e5e7eb;
+    --sidebar-w: 240px;
+    --topbar-h: 56px;
+    --tabbar-h: 60px;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; background: var(--bg); color: var(--text); overflow-x: hidden; }
+
+  /* === Shell === */
+  .app-layout { display: flex; min-height: 100vh; }
+
+  /* Sidebar — Desktop */
+  .sidebar {
+    width: var(--sidebar-w);
+    background: linear-gradient(180deg, #1a1a2e 0%, #16162a 100%);
+    color: #fff;
+    position: fixed; top: 0; left: 0; height: 100vh;
+    overflow-y: auto; z-index: 100;
+    transition: transform 0.3s ease;
+  }
+  .sidebar-logo { padding: 20px; border-bottom: 1px solid rgba(255,255,255,0.08); }
+  .sidebar-logo h2 { font-size: 15px; font-weight: 700; }
+  .sidebar-logo span { font-size: 11px; color: #8888aa; display: block; margin-top: 2px; }
+  .sidebar-nav { padding: 12px 0; }
+  .nav-section { padding: 10px 20px 6px; font-size: 10px; text-transform: uppercase; color: #5555aa; letter-spacing: 1.2px; font-weight: 600; }
+  .nav-item {
+    display: flex; align-items: center; padding: 9px 20px; cursor: pointer;
+    transition: all 0.15s; color: #9999bb; font-size: 13px; border-right: 3px solid transparent;
+    user-select: none;
+  }
+  .nav-item:hover { background: rgba(255,255,255,0.04); color: #ccccee; }
+  .nav-item.active { background: rgba(99,102,241,0.2); color: #fff; border-right-color: var(--primary); }
+  .nav-item .icon { margin-right: 10px; width: 18px; text-align: center; font-size: 14px; }
+  .sidebar-badge {
+    margin-left: auto; background: var(--danger); color: #fff;
+    font-size: 10px; padding: 1px 7px; border-radius: 10px; font-weight: 600;
+  }
+
+  /* Main Content Area */
+  .main { margin-left: var(--sidebar-w); flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .topbar {
+    background: var(--card); padding: 0 28px; height: var(--topbar-h);
+    border-bottom: 1px solid var(--border);
+    display: flex; justify-content: space-between; align-items: center;
+    position: sticky; top: 0; z-index: 10; flex-shrink: 0;
+  }
+  .topbar h1 { font-size: 18px; font-weight: 600; }
+  .topbar-right { display: flex; align-items: center; gap: 12px; }
+  .status-badge {
+    display: flex; align-items: center; gap: 6px; font-size: 12px;
+    color: var(--text-secondary); background: #f0fdf4; padding: 4px 12px; border-radius: 20px;
+  }
+  .status-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--success); animation: pulse 2s infinite; }
+  @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.5; } }
+  .last-updated { font-size: 11px; color: #9ca3af; }
+
+  .content-area { padding: 24px 28px; flex: 1; }
+
+  /* === Stats === */
+  .stats-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 24px; }
+  .stat-card {
+    background: var(--card); border-radius: 12px; padding: 20px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.05); cursor: pointer;
+    transition: transform 0.15s, box-shadow 0.15s;
+  }
+  .stat-card:hover { transform: translateY(-1px); box-shadow: 0 4px 12px rgba(0,0,0,0.08); }
+  .stat-card .label { font-size: 12px; color: var(--text-secondary); margin-bottom: 6px; }
+  .stat-card .value { font-size: 28px; font-weight: 700; letter-spacing: -0.5px; }
+  .stat-card .change { font-size: 12px; margin-top: 4px; display: flex; align-items: center; gap: 3px; }
+  .change.up { color: var(--success); }
+  .change.down { color: var(--danger); }
+  .change.neutral { color: var(--text-secondary); }
+
+  /* === Grids === */
+  .grid-2 { display: grid; grid-template-columns: 2fr 1fr; gap: 16px; margin-bottom: 24px; }
+  .card {
+    background: var(--card); border-radius: 12px; padding: 20px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+  }
+  .card h3 {
+    font-size: 14px; font-weight: 600; margin-bottom: 16px; color: #374151;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .card h3 .filter { font-size: 12px; color: var(--primary); cursor: pointer; font-weight: 500; }
+
+  /* === Table === */
+  .table { width: 100%; border-collapse: collapse; }
+  .table th {
+    text-align: left; font-size: 11px; color: var(--text-secondary);
+    text-transform: uppercase; letter-spacing: 0.5px; padding: 8px 12px;
+    border-bottom: 2px solid var(--border); font-weight: 600; cursor: pointer; user-select: none;
+  }
+  .table th:hover { color: var(--primary); }
+  .table td { padding: 10px 12px; font-size: 13px; border-bottom: 1px solid #f3f4f6; }
+  .table tr:hover td { background: #fafbff; }
+  .table tr { cursor: pointer; }
+
+  /* === Tags === */
+  .tag { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: 500; }
+  .tag.green { background: #dcfce7; color: #166534; }
+  .tag.red { background: #fee2e2; color: #991b1b; }
+  .tag.yellow { background: #fef9c3; color: #854d0e; }
+  .tag.blue { background: #dbeafe; color: #1e40af; }
+  .tag.purple { background: #ede9fe; color: #6d28d9; }
+  .tag.gray { background: #f3f4f6; color: #6b7280; }
+
+  /* === Progress === */
+  .progress-bar { width: 100%; height: 6px; background: var(--border); border-radius: 3px; overflow: hidden; margin-top: 4px; }
+  .progress-bar .fill { height: 100%; border-radius: 3px; transition: width 0.5s ease; }
+
+  /* === Activity === */
+  .activity-item { display: flex; gap: 12px; padding: 10px 0; border-bottom: 1px solid #f3f4f6; }
+  .activity-item:last-child { border-bottom: none; }
+  .activity-icon {
+    width: 32px; height: 32px; border-radius: 8px; display: flex;
+    align-items: center; justify-content: center; font-size: 14px; flex-shrink: 0;
+  }
+  .activity-icon.ut { background: #dbeafe; }
+  .activity-icon.security { background: #fee2e2; }
+  .activity-icon.pr { background: #dcfce7; }
+  .activity-icon.monitor { background: #fef9c3; }
+  .activity-text { font-size: 13px; line-height: 1.5; }
+  .activity-text .time { color: #9ca3af; font-size: 11px; }
+  .activity-text .repo { color: var(--primary); font-weight: 500; }
+
+  /* === Donut === */
+  .donut-wrap { display: flex; align-items: center; justify-content: center; padding: 20px 0; }
+  .donut { width: 140px; height: 140px; border-radius: 50%; position: relative; }
+  .donut-center {
+    position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+    width: 80px; height: 80px; border-radius: 50%; background: var(--card);
+    display: flex; align-items: center; justify-content: center; flex-direction: column;
+  }
+  .donut-center .big { font-size: 20px; font-weight: 700; }
+  .donut-center .small { font-size: 10px; color: #9ca3af; }
+  .legend { display: flex; gap: 16px; justify-content: center; font-size: 12px; flex-wrap: wrap; }
+  .legend-item { display: flex; align-items: center; gap: 5px; }
+  .legend-dot { width: 8px; height: 8px; border-radius: 50%; }
+
+  /* === Filter Chips === */
+  .filter-chips { display: flex; gap: 6px; overflow-x: auto; padding: 4px 0; margin-bottom: 16px; }
+  .filter-chip {
+    padding: 4px 14px; border-radius: 20px; font-size: 12px; cursor: pointer;
+    border: 1px solid var(--border); background: var(--card); color: var(--text-secondary);
+    white-space: nowrap; transition: all 0.15s; user-select: none;
+  }
+  .filter-chip:hover { border-color: var(--primary); color: var(--primary); }
+  .filter-chip.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+
+  /* === Quick Actions === */
+  .quick-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 24px; }
+  .quick-btn {
+    padding: 8px 16px; border-radius: 8px; font-size: 13px; cursor: pointer;
+    border: 1px solid var(--border); background: var(--card); color: var(--text);
+    transition: all 0.15s; display: flex; align-items: center; gap: 6px; user-select: none;
+  }
+  .quick-btn:hover { border-color: var(--primary); color: var(--primary); box-shadow: 0 2px 8px rgba(99,102,241,0.15); }
+  .quick-btn:active { transform: scale(0.97); }
+  .quick-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+
+  /* === Modal === */
+  .modal-overlay {
+    display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.4);
+    z-index: 200; align-items: center; justify-content: center; padding: 20px;
+    animation: fadeIn 0.2s ease;
+  }
+  .modal-overlay.show { display: flex; }
+  @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+  .modal {
+    background: var(--card); border-radius: 16px; max-width: 560px; width: 100%;
+    max-height: 85vh; overflow-y: auto; box-shadow: 0 20px 60px rgba(0,0,0,0.2);
+    animation: slideUp 0.25s ease;
+  }
+  @keyframes slideUp { from { transform: translateY(20px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+  .modal-header {
+    padding: 20px 24px 12px; display: flex; justify-content: space-between; align-items: center;
+    border-bottom: 1px solid var(--border);
+  }
+  .modal-header h2 { font-size: 16px; font-weight: 600; }
+  .modal-close { width: 28px; height: 28px; border-radius: 6px; border: none; background: var(--bg); cursor: pointer; font-size: 16px; display: flex; align-items: center; justify-content: center; color: var(--text-secondary); }
+  .modal-close:hover { background: var(--border); }
+  .modal-body { padding: 20px 24px; }
+  .modal-footer { padding: 12px 24px 20px; display: flex; gap: 8px; justify-content: flex-end; }
+  .modal-btn { padding: 8px 20px; border-radius: 8px; font-size: 13px; cursor: pointer; font-weight: 500; border: 1px solid var(--border); background: var(--card); transition: all 0.15s; }
+  .modal-btn.primary { background: var(--primary); color: #fff; border-color: var(--primary); }
+  .modal-btn.primary:hover { background: var(--primary-dark); }
+
+  /* === Toast === */
+  .toast-container { position: fixed; bottom: 24px; right: 24px; z-index: 300; display: flex; flex-direction: column; gap: 8px; }
+  .toast {
+    padding: 12px 20px; border-radius: 10px; font-size: 13px; color: #fff;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.15); animation: toastIn 0.3s ease;
+    display: flex; align-items: center; gap: 8px; max-width: 360px;
+  }
+  .toast.success { background: var(--success); }
+  .toast.error { background: var(--danger); }
+  .toast.info { background: var(--primary); }
+  @keyframes toastIn { from { transform: translateX(100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+
+  /* === Mobile Tab Bar === */
+  .tab-bar {
+    display: none; position: fixed; bottom: 0; left: 0; right: 0;
+    height: var(--tabbar-h); background: var(--card); border-top: 1px solid var(--border);
+    z-index: 100; padding: 0; box-shadow: 0 -2px 10px rgba(0,0,0,0.05);
+  }
+  .tab-item {
+    flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    cursor: pointer; transition: color 0.15s; color: var(--text-secondary); font-size: 10px; gap: 2px;
+    user-select: none; -webkit-tap-highlight-color: transparent;
+  }
+  .tab-item .tab-icon { font-size: 20px; }
+  .tab-item.active { color: var(--primary); }
+
+  /* === Repo Card (mobile table replacement) === */
+  .repo-card {
+    background: var(--card); border-radius: 12px; padding: 16px; margin-bottom: 10px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.05); border-left: 4px solid var(--success);
+    cursor: pointer; transition: transform 0.15s;
+  }
+  .repo-card.warn { border-left-color: var(--warning); }
+  .repo-card.danger { border-left-color: var(--danger); }
+  .repo-card:hover { transform: translateX(2px); }
+  .repo-card .rc-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+  .repo-card .rc-name { font-weight: 600; font-size: 14px; }
+  .repo-card .rc-coverage { font-size: 20px; font-weight: 700; }
+  .repo-card .rc-meta { display: flex; gap: 12px; font-size: 11px; color: var(--text-secondary); margin-top: 8px; flex-wrap: wrap; }
+
+  /* === Vuln Card (mobile) === */
+  .vuln-card {
+    background: var(--card); border-radius: 10px; padding: 14px 16px; margin-bottom: 8px;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.05); border-left: 4px solid var(--border);
+  }
+  .vuln-card.critical { border-left-color: var(--danger); }
+  .vuln-card.high { border-left-color: var(--danger); }
+  .vuln-card.medium { border-left-color: var(--warning); }
+  .vuln-card.low { border-left-color: var(--info); }
+  .vuln-card .vc-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+  .vuln-card .vc-repo { font-weight: 600; font-size: 13px; }
+  .vuln-card .vc-type { font-size: 12px; color: var(--text-secondary); margin-bottom: 4px; }
+  .vuln-card .vc-time { font-size: 11px; color: #9ca3af; }
+
+  /* === PR Card (mobile) === */
+  .pr-card {
+    background: var(--card); border-radius: 10px; padding: 14px 16px; margin-bottom: 8px;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.05); cursor: pointer;
+  }
+  .pr-card:hover { background: #fafbff; }
+  .pr-card .pc-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+  .pr-card .pc-title { font-weight: 600; font-size: 13px; }
+  .pr-card .pc-meta { display: flex; gap: 8px; font-size: 11px; color: var(--text-secondary); }
+
+  /* === Confirm Dialog === */
+  .confirm-overlay {
+    display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.4);
+    z-index: 250; align-items: center; justify-content: center; padding: 20px;
+  }
+  .confirm-overlay.show { display: flex; }
+  .confirm-box {
+    background: var(--card); border-radius: 14px; padding: 24px; max-width: 380px; width: 100%;
+    text-align: center; box-shadow: 0 20px 60px rgba(0,0,0,0.2); animation: slideUp 0.2s ease;
+  }
+  .confirm-box p { font-size: 14px; margin-bottom: 20px; color: var(--text); }
+  .confirm-btns { display: flex; gap: 8px; justify-content: center; }
+  .confirm-btns button { padding: 8px 24px; border-radius: 8px; font-size: 13px; cursor: pointer; font-weight: 500; border: 1px solid var(--border); transition: all 0.15s; }
+  .confirm-btns .cancel { background: var(--card); }
+  .confirm-btns .confirm { background: var(--primary); color: #fff; border-color: var(--primary); }
+
+  /* === Responsive === */
+  @media (max-width: 1024px) {
+    .stats-row { grid-template-columns: repeat(2, 1fr); }
+    .grid-2 { grid-template-columns: 1fr; }
+    .content-area { padding: 20px; }
+  }
+  @media (max-width: 768px) {
+    .sidebar { transform: translateX(-100%); }
+    .sidebar.open { transform: translateX(0); }
+    .main { margin-left: 0; padding-bottom: calc(var(--tabbar-h) + 8px); }
+    .topbar { padding: 0 16px; }
+    .topbar h1 { font-size: 16px; }
+    .content-area { padding: 16px; }
+    .stats-row { grid-template-columns: 1fr 1fr; gap: 10px; }
+    .stat-card { padding: 14px; }
+    .stat-card .value { font-size: 22px; }
+    .tab-bar { display: flex; }
+    .table-desktop { display: none; }
+    .table-mobile { display: block; }
+    .quick-actions { overflow-x: auto; flex-wrap: nowrap; padding-bottom: 4px; }
+    .quick-btn { flex-shrink: 0; }
+    .modal { max-width: 100%; margin: 10px; max-height: 90vh; }
+    .toast-container { bottom: calc(var(--tabbar-h) + 16px); right: 16px; left: 16px; }
+    .toast { max-width: 100%; }
+  }
+  @media (min-width: 769px) {
+    .table-mobile { display: none; }
+  }
+</style>
+</head>
+<body>
+<div class="app-layout">
+  <!-- Sidebar (Desktop) -->
+  <nav class="sidebar" id="sidebar">
+    <div class="sidebar-logo">
+      <h2>AI Automation Center</h2>
+      <span>Corrigo Pro</span>
+    </div>
+    <div class="sidebar-nav" id="sidebarNav"></div>
+  </nav>
+
+  <!-- Main -->
+  <div class="main">
+    <div class="topbar">
+      <div style="display:flex;align-items:center;gap:12px;">
+        <button id="menuToggle" style="display:none;background:none;border:none;font-size:20px;cursor:pointer;padding:4px;">☰</button>
+        <h1 id="pageTitle">Dashboard</h1>
+      </div>
+      <div class="topbar-right">
+        <div class="status-badge"><span class="status-dot"></span> All systems operational</div>
+        <span class="last-updated" id="lastUpdated"></span>
+      </div>
+    </div>
+    <div class="content-area" id="contentArea"></div>
+  </div>
+
+  <!-- Bottom Tab Bar (Mobile) -->
+  <div class="tab-bar" id="tabBar"></div>
+</div>
+
+<!-- Modal -->
+<div class="modal-overlay" id="modalOverlay" onclick="if(event.target===this)closeModal()">
+  <div class="modal">
+    <div class="modal-header"><h2 id="modalTitle"></h2><button class="modal-close" onclick="closeModal()">✕</button></div>
+    <div class="modal-body" id="modalBody"></div>
+    <div class="modal-footer" id="modalFooter"></div>
+  </div>
+</div>
+
+<!-- Confirm Dialog -->
+<div class="confirm-overlay" id="confirmOverlay">
+  <div class="confirm-box">
+    <p id="confirmMsg"></p>
+    <div class="confirm-btns">
+      <button class="cancel" onclick="confirmCallback(false)">取消</button>
+      <button class="confirm" onclick="confirmCallback(true)">确认</button>
+    </div>
+  </div>
+</div>
+
+<!-- Toast Container -->
+<div class="toast-container" id="toastContainer"></div>
+
+<script>
+// ============================================
+// MOCK DATA
+// ============================================
+const appData = {
+  repos: [
+    { name: 'auth-service', coverage: 78, change: 16, confidence: 92, security: '1 Critical', securityColor: 'red', lastScan: '2 min ago', trend: [55,58,60,63,65,68,70,72,74,75,76,78] },
+    { name: 'payment-api', coverage: 65, change: 8, confidence: 71, security: '1 High', securityColor: 'red', lastScan: '15 min ago', trend: [50,52,54,55,58,59,60,61,63,64,65,65] },
+    { name: 'user-service', coverage: 91, change: 3, confidence: 95, security: 'Clean', securityColor: 'green', lastScan: '1 hour ago', trend: [80,82,83,84,85,86,87,88,89,90,90,91] },
+    { name: 'order-service', coverage: 42, change: -2, confidence: 45, security: '1 Medium', securityColor: 'yellow', lastScan: '3 hours ago', trend: [50,49,48,47,46,45,44,44,43,43,42,42] },
+    { name: 'api-gateway', coverage: 84, change: 5, confidence: 88, security: 'Clean', securityColor: 'green', lastScan: '30 min ago', trend: [70,72,73,75,76,78,79,80,81,82,83,84] },
+    { name: 'notification-svc', coverage: 56, change: 12, confidence: 60, security: 'Clean', securityColor: 'green', lastScan: '4 hours ago', trend: [35,38,40,42,44,46,48,50,52,54,55,56] },
+    { name: 'data-processor', coverage: 73, change: -1, confidence: 80, security: '1 Low', securityColor: 'blue', lastScan: '5 hours ago', trend: [65,66,68,69,70,71,72,73,73,74,73,73] },
+    { name: 'config-service', coverage: 88, change: 7, confidence: 91, security: 'Clean', securityColor: 'green', lastScan: '6 hours ago', trend: [75,77,78,80,81,82,83,84,85,86,87,88] },
+  ],
+  vulns: [
+    { repo: 'auth-service', severity: 'Critical', type: 'SQL Injection', status: 'Open', discovered: '1 hour ago' },
+    { repo: 'payment-api', severity: 'High', type: 'XSS', status: 'In Progress', discovered: '3 hours ago' },
+    { repo: 'order-service', severity: 'Medium', type: 'Dependency Vuln', status: 'Open', discovered: '5 hours ago' },
+    { repo: 'payment-api', severity: 'High', type: 'CSRF', status: 'Open', discovered: '8 hours ago' },
+    { repo: 'user-service', severity: 'Medium', type: 'Dependency Vuln', status: 'Fixed', discovered: '1 day ago' },
+    { repo: 'api-gateway', severity: 'Low', type: 'Info Leak', status: 'Fixed', discovered: '1 day ago' },
+    { repo: 'data-processor', severity: 'Low', type: 'Insecure Config', status: 'Open', discovered: '2 days ago' },
+    { repo: 'auth-service', severity: 'Critical', type: 'Auth Bypass', status: 'Open', discovered: '2 days ago' },
+    { repo: 'notification-svc', severity: 'Medium', type: 'Dependency Vuln', status: 'In Progress', discovered: '3 days ago' },
+    { repo: 'config-service', severity: 'Low', type: 'Verbose Error', status: 'Fixed', discovered: '4 days ago' },
+    { repo: 'order-service', severity: 'Medium', type: 'Rate Limit Missing', status: 'Open', discovered: '5 days ago' },
+    { repo: 'payment-api', severity: 'High', type: 'IDOR', status: 'Open', discovered: '5 days ago' },
+  ],
+  prs: [
+    { number: 42, repo: 'payment-api', author: '@zhangsan', suggestions: 3, issues: 1, status: 'Review Needed', reviewedAt: '10 min ago', comments: ['Potential NPE in PaymentService.java:42', 'Consider using Optional for nullable return', 'Missing null check on request body', 'Bug: race condition in concurrent payment processing'] },
+    { number: 41, repo: 'auth-service', author: '@lisi', suggestions: 1, issues: 0, status: 'Suggestions Only', reviewedAt: '30 min ago', comments: ['Consider extracting duplicate token validation logic'] },
+    { number: 40, repo: 'user-service', author: '@wangwu', suggestions: 0, issues: 0, status: 'Clean', reviewedAt: '1 hour ago', comments: [] },
+    { number: 39, repo: 'api-gateway', author: '@zhaoliu', suggestions: 2, issues: 1, status: 'Review Needed', reviewedAt: '2 hours ago', comments: ['Rate limiter key could cause collisions', 'Consider adding request ID to logs', 'Bug: middleware order causes auth bypass on OPTIONS'] },
+    { number: 38, repo: 'order-service', author: '@zhangsan', suggestions: 4, issues: 2, status: 'Changes Requested', reviewedAt: '3 hours ago', comments: ['Missing transaction rollback on failure', 'Hardcoded timeout value', 'Bug: integer overflow in quantity calculation', 'Bug: concurrent order creates duplicate entries', 'Consider using builder pattern for Order object', 'Magic number 500 should be a constant'] },
+    { number: 37, repo: 'config-service', author: '@lisi', suggestions: 1, issues: 0, status: 'Approved', reviewedAt: '4 hours ago', comments: ['Consider adding validation for config value range'] },
+  ],
+  activities: [
+    { type: 'ut', repo: 'auth-service', message: 'Auto UT 覆盖率从 62% 提升到 78%，生成 28 个新测试用例', time: '5 min ago' },
+    { type: 'security', repo: 'payment-api', message: '发现 1 个 High 级别漏洞 (XSS) — /api/payment 端点', time: '23 min ago' },
+    { type: 'pr', repo: 'user-service', message: 'AI PR Review 完成 PR#40 — 无问题，Clean', time: '1 hour ago' },
+    { type: 'monitor', repo: 'order-service', message: 'Datadog 告警: API latency P99 > 500ms，持续 15 分钟', time: '2 hours ago' },
+    { type: 'ut', repo: 'api-gateway', message: '每日覆盖率扫描完成，覆盖率 84% (↑ 5%)', time: '3 hours ago' },
+    { type: 'security', repo: 'auth-service', message: 'Wiz 扫描发现 1 个 Critical 漏洞 (Auth Bypass)', time: '3 hours ago' },
+    { type: 'pr', repo: 'payment-api', message: 'AI PR Review PR#42 — 发现 3 个建议，1 个潜在 Bug', time: '4 hours ago' },
+    { type: 'ut', repo: 'notification-svc', message: 'Auto UT 置信度评估: 60% (Low)，建议手动审查', time: '5 hours ago' },
+    { type: 'monitor', repo: 'data-processor', message: '分支清理: 移除 3 个过期 AI 分支', time: '6 hours ago' },
+    { type: 'security', repo: 'order-service', message: '每日安全报告: 2 个 Medium 漏洞，0 个新增', time: '8 hours ago' },
+    { type: 'ut', repo: 'config-service', message: 'Auto UT 覆盖率从 81% 提升到 88%', time: '10 hours ago' },
+    { type: 'pr', repo: 'api-gateway', message: 'AI PR Review PR#39 — 发现 2 个建议，1 个潜在 Bug', time: '12 hours ago' },
+    { type: 'security', repo: 'payment-api', message: 'Snyk 扫描: 发现 2 个 High 级别依赖漏洞', time: '14 hours ago' },
+    { type: 'ut', repo: 'order-service', message: '覆盖率下降 2%，新增代码未覆盖', time: '16 hours ago' },
+    { type: 'monitor', repo: 'auth-service', message: 'PR 合并追踪: 本周已合并 8 个 PR', time: '18 hours ago' },
+  ],
+  workflows: {
+    'full-ut-scan': 'auto-ut-daily-evaluate.yml',
+    'security-scan': 'security_scan.yml',
+    'pr-review': 'ai-pr-review.yml',
+    'wiz-scan': 'wiz-scan-trigger.yml',
+  }
+};
+
+// ============================================
+// STATE
+// ============================================
+let state = {
+  currentPage: 'home',
+  vulnFilter: 'all',
+  prFilter: 'all',
+  activityFilter: 'all',
+  timeRange: '30d',
+  sortCol: -1,
+  sortAsc: false,
+};
+
+// ============================================
+// NAV CONFIG
+// ============================================
+const navItems = [
+  { id: 'home', icon: '📊', label: 'Dashboard' },
+  { id: 'autout', icon: '🧪', label: 'Auto UT' },
+  { id: 'security', icon: '🛡️', label: 'Security' },
+  { id: 'review', icon: '🔍', label: 'AI PR Review' },
+  { id: 'activity', icon: '📡', label: 'Activity' },
+];
+
+const pageTitles = { home: 'Dashboard', autout: 'Auto UT', security: 'Security', review: 'AI PR Review', activity: 'Activity' };
+
+// ============================================
+// INIT
+// ============================================
+function init() {
+  renderSidebar();
+  renderTabBar();
+  updateMenuToggle();
+  navigate('home');
+  document.getElementById('lastUpdated').textContent = 'Updated: ' + new Date().toLocaleString();
+  window.addEventListener('resize', updateMenuToggle);
+}
+
+function updateMenuToggle() {
+  document.getElementById('menuToggle').style.display = window.innerWidth <= 768 ? 'block' : 'none';
+}
+
+// ============================================
+// RENDER SIDEBAR / TAB BAR
+// ============================================
+function renderSidebar() {
+  const nav = document.getElementById('sidebarNav');
+  let html = '<div class="nav-section">Overview</div>';
+  html += navHTML('home');
+  html += '<div class="nav-section">AI Modules</div>';
+  html += navHTML('autout');
+  html += navHTML('security');
+  html += navHTML('review');
+  html += '<div class="nav-section">Integration</div>';
+  html += navHTML('activity');
+  nav.innerHTML = html;
+}
+
+function navHTML(pageId) {
+  const item = navItems.find(n => n.id === pageId);
+  const badge = pageId === 'security' ? '<span class="sidebar-badge">12</span>' : '';
+  return `<div class="nav-item${state.currentPage===pageId?' active':''}" data-page="${pageId}" onclick="navigate('${pageId}')"><span class="icon">${item.icon}</span>${item.label}${badge}</div>`;
+}
+
+function renderTabBar() {
+  const bar = document.getElementById('tabBar');
+  bar.innerHTML = navItems.map(n =>
+    `<div class="tab-item${state.currentPage===n.id?' active':''}" data-page="${n.id}" onclick="navigate('${n.id}')"><span class="tab-icon">${n.icon}</span>${n.label.split(' ')[0]}</div>`
+  ).join('');
+}
+
+// ============================================
+// NAVIGATION
+// ============================================
+function navigate(page) {
+  state.currentPage = page;
+  document.getElementById('pageTitle').textContent = pageTitles[page] || 'Dashboard';
+  document.querySelectorAll('.nav-item').forEach(el => {
+    el.classList.toggle('active', el.dataset.page === page);
+  });
+  document.querySelectorAll('.tab-item').forEach(el => {
+    el.classList.toggle('active', el.dataset.page === page);
+  });
+  const renderers = { home: renderHome, autout: renderAutout, security: renderSecurity, review: renderReview, activity: renderActivity };
+  (renderers[page] || renderHome)();
+  // Close sidebar on mobile
+  document.getElementById('sidebar').classList.remove('open');
+}
+
+// ============================================
+// HELPERS
+// ============================================
+function tag(severity) {
+  const map = { Critical:'red', High:'red', Medium:'yellow', Low:'blue', Open:'red', 'In Progress':'yellow', Fixed:'green', Clean:'green', Approved:'green', 'Changes Requested':'red', 'Review Needed':'yellow', 'Suggestions Only':'blue', 'High (':'green', 'Medium (':'yellow', 'Low (':'red' };
+  for (const [k, v] of Object.entries(map)) { if (severity.includes(k)) return `<span class="tag ${v}">${severity}</span>`; }
+  return `<span class="tag gray">${severity}</span>`;
+}
+
+function covColor(v) { return v >= 80 ? 'var(--success)' : v >= 60 ? 'var(--warning)' : 'var(--danger)'; }
+function covTag(v) { return v >= 80 ? 'green' : v >= 60 ? 'yellow' : 'red'; }
+function confLevel(v) { return v >= 85 ? { label: 'High', cls: 'green' } : v >= 65 ? { label: 'Medium', cls: 'yellow' } : { label: 'Low', cls: 'red' }; }
+function typeIcon(t) { return { ut: '🧪', security: '🛡️', pr: '🔍', monitor: '📡' }[t] || '📋'; }
+
+function showToast(msg, type = 'info') {
+  const c = document.getElementById('toastContainer');
+  const t = document.createElement('div');
+  t.className = `toast ${type}`;
+  t.textContent = msg;
+  c.appendChild(t);
+  setTimeout(() => { t.style.opacity = '0'; t.style.transition = 'opacity 0.3s'; setTimeout(() => t.remove(), 300); }, 3000);
+}
+
+function showConfirm(msg) {
+  return new Promise(resolve => {
+    document.getElementById('confirmMsg').textContent = msg;
+    document.getElementById('confirmOverlay').classList.add('show');
+    window.confirmCallback = (v) => {
+      document.getElementById('confirmOverlay').classList.remove('show');
+      resolve(v);
+    };
+  });
+}
+
+function openModal(title, bodyHtml, footerHtml = '') {
+  document.getElementById('modalTitle').textContent = title;
+  document.getElementById('modalBody').innerHTML = bodyHtml;
+  document.getElementById('modalFooter').innerHTML = footerHtml;
+  document.getElementById('modalOverlay').classList.add('show');
+}
+
+function closeModal() {
+  document.getElementById('modalOverlay').classList.remove('show');
+}
+
+async function triggerWorkflow(name) {
+  const confirmed = await showConfirm(`确定要触发「${name}」吗？`);
+  if (!confirmed) return;
+  showToast(`正在触发 ${name}...`, 'info');
+  setTimeout(() => showToast(`${name} 已成功触发！`, 'success'), 1500);
+}
+
+function openRepoDetail(repoName) {
+  const repo = appData.repos.find(r => r.name === repoName);
+  if (!repo) return;
+  const conf = confLevel(repo.confidence);
+  const trendPoints = repo.trend.map((v, i) => `${i * 48 + 10},${140 - (v / 100) * 130}`).join(' ');
+  const body = `
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
+      <div>
+        <div style="font-size:24px;font-weight:700;">${repo.coverage}%</div>
+        <div style="font-size:12px;color:var(--text-secondary);">当前覆盖率</div>
+      </div>
+      <div style="text-align:right;">
+        <div style="font-size:14px;font-weight:600;">置信度 ${repo.confidence}%</div>
+        ${tag(conf.label + ' (' + repo.confidence + '%)')}
+      </div>
+    </div>
+    <div class="progress-bar" style="height:8px;margin-bottom:16px;"><div class="fill" style="width:${repo.coverage}%;background:${covColor(repo.coverage)};"></div></div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:16px;font-size:13px;">
+      <div><span style="color:var(--text-secondary);">变化:</span> <span class="change ${repo.change>=0?'up':'down'}">${repo.change>=0?'↑':'↓'} ${Math.abs(repo.change)}%</span></div>
+      <div><span style="color:var(--text-secondary);">安全:</span> ${tag(repo.security)}</div>
+      <div><span style="color:var(--text-secondary);">最后扫描:</span> ${repo.lastScan}</div>
+    </div>
+    <div style="font-size:12px;font-weight:600;margin-bottom:8px;">覆盖率趋势 (12 天)</div>
+    <div style="height:120px;background:linear-gradient(135deg,#f8fafc,#eef2ff);border-radius:8px;overflow:hidden;">
+      <svg viewBox="0 0 600 160" preserveAspectRatio="none" width="100%" height="100%">
+        <polyline fill="none" stroke="#6366f1" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" points="${trendPoints}"/>
+        <polygon fill="url(#dg${repo.name.replace(/-/g,'')})" opacity="0.2" points="${trendPoints} ${10},${140} ${586},${140}"/>
+        <defs><linearGradient id="dg${repo.name.replace(/-/g,'')}" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#6366f1"/><stop offset="100%" stop-color="#6366f1" stop-opacity="0"/></linearGradient></defs>
+      </svg>
+    </div>
+    <div style="margin-top:16px;font-size:12px;font-weight:600;margin-bottom:8px;">最近生成的 UT</div>
+    <div style="font-size:12px;color:var(--text-secondary);">
+      <div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid #f3f4f6;"><span>PaymentServiceTest.java</span><span style="color:var(--success);">+8 tests</span></div>
+      <div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid #f3f4f6;"><span>AuthServiceTest.java</span><span style="color:var(--success);">+12 tests</span></div>
+      <div style="display:flex;justify-content:space-between;padding:6px 0;"><span>TokenValidatorTest.java</span><span style="color:var(--success);">+5 tests</span></div>
+    </div>
+  `;
+  const footer = `<button class="modal-btn" onclick="closeModal()">关闭</button><button class="modal-btn primary" onclick="closeModal();triggerWorkflow('Auto UT 生成补充用例')">🧪 生成补充用例</button>`;
+  openModal(repo.name + ' 详情', body, footer);
+}
+
+// ============================================
+// PAGE: HOME
+// ============================================
+function renderHome() {
+  const avgCov = Math.round(appData.repos.reduce((s, r) => s + r.coverage, 0) / appData.repos.length);
+  const vulnCount = appData.vulns.filter(v => v.status !== 'Fixed').length;
+  const criticalCount = appData.vulns.filter(v => v.severity === 'Critical' && v.status !== 'Fixed').length;
+  const area = document.getElementById('contentArea');
+
+  area.innerHTML = `
+    <div class="stats-row">
+      <div class="stat-card" onclick="navigate('autout')">
+        <div class="label">Auto UT 平均覆盖率</div>
+        <div class="value">${avgCov}%</div>
+        <div class="change up">↑ 5.2% vs last week</div>
+      </div>
+      <div class="stat-card" onclick="navigate('security')">
+        <div class="label">未修复安全漏洞</div>
+        <div class="value" style="color:var(--danger);">${vulnCount}</div>
+        <div class="change down">↑ ${criticalCount} Critical 未修复</div>
+      </div>
+      <div class="stat-card" onclick="navigate('review')">
+        <div class="label">AI PR Reviews (本周)</div>
+        <div class="value">${appData.prs.length}</div>
+        <div class="change up">↑ 12% vs last week</div>
+      </div>
+      <div class="stat-card" onclick="navigate('activity')">
+        <div class="label">今日自动化执行次数</div>
+        <div class="value">186</div>
+        <div class="change neutral">正常范围</div>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <h3>UT Coverage Trend
+          <span class="filter">
+            <span class="filter-chip active" onclick="setTimeRange(this,'7d')">7天</span>
+            <span class="filter-chip" onclick="setTimeRange(this,'30d')">30天</span>
+            <span class="filter-chip" onclick="setTimeRange(this,'90d')">90天</span>
+          </span>
+        </h3>
+        <div style="height:200px;background:linear-gradient(135deg,#f8fafc,#eef2ff);border-radius:8px;overflow:hidden;">
+          <svg viewBox="0 0 600 200" preserveAspectRatio="none" width="100%" height="100%">
+            <line x1="0" y1="40" x2="600" y2="40" stroke="#e5e7eb" stroke-width="0.5"/>
+            <line x1="0" y1="80" x2="600" y2="80" stroke="#e5e7eb" stroke-width="0.5"/>
+            <line x1="0" y1="120" x2="600" y2="120" stroke="#e5e7eb" stroke-width="0.5"/>
+            <text x="5" y="38" fill="#9ca3af" font-size="9">100%</text>
+            <text x="5" y="78" fill="#9ca3af" font-size="9">75%</text>
+            <text x="5" y="118" fill="#9ca3af" font-size="9">50%</text>
+            <line x1="40" y1="60" x2="600" y2="60" stroke="#f59e0b" stroke-width="1" stroke-dasharray="5,5"/>
+            <text x="550" y="55" fill="#f59e0b" font-size="8">Target: 80%</text>
+            <polyline fill="none" stroke="#6366f1" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"
+              points="40,80 70,78 100,75 130,72 160,70 190,68 220,65 250,67 280,63 310,60 340,58 370,55 400,53 430,56 460,52 490,50 520,48 550,45 580,43"/>
+            <polygon fill="url(#hg)" opacity="0.3"
+              points="40,80 70,78 100,75 130,72 160,70 190,68 220,65 250,67 280,63 310,60 340,58 370,55 400,53 430,56 460,52 490,50 520,48 550,45 580,43 580,160 40,160"/>
+            <defs><linearGradient id="hg" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#6366f1"/><stop offset="100%" stop-color="#6366f1" stop-opacity="0"/></linearGradient></defs>
+          </svg>
+        </div>
+      </div>
+      <div class="card">
+        <h3>Coverage Distribution</h3>
+        <div class="donut-wrap">
+          <div class="donut" style="background:conic-gradient(#22c55e 0% 37.5%, #f59e0b 37.5% 62.5%, #ef4444 62.5% 75%, #d1d5db 75% 100%);">
+            <div class="donut-center"><div class="big">${appData.repos.length}</div><div class="small">repos</div></div>
+          </div>
+        </div>
+        <div class="legend">
+          <div class="legend-item"><span class="legend-dot" style="background:#22c55e;"></span>≥80% (${appData.repos.filter(r=>r.coverage>=80).length})</div>
+          <div class="legend-item"><span class="legend-dot" style="background:#f59e0b;"></span>60-80% (${appData.repos.filter(r=>r.coverage>=60&&r.coverage<80).length})</div>
+          <div class="legend-item"><span class="legend-dot" style="background:#ef4444;"></span>&lt;60% (${appData.repos.filter(r=>r.coverage<60).length})</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <h3>Security Issues <span class="filter" onclick="navigate('security')">View all ▸</span></h3>
+        <div class="table-desktop">
+          <table class="table">
+            <thead><tr><th>Repo</th><th>Severity</th><th>Type</th><th>Status</th></tr></thead>
+            <tbody>${appData.vulns.slice(0, 5).map(v => `<tr><td>${v.repo}</td><td>${tag(v.severity)}</td><td>${v.type}</td><td>${tag(v.status)}</td></tr>`).join('')}</tbody>
+          </table>
+        </div>
+        <div class="table-mobile">${appData.vulns.slice(0, 5).map(v => `<div class="vuln-card ${v.severity.toLowerCase()}"><div class="vc-top"><span class="vc-repo">${v.repo}</span>${tag(v.severity)}</div><div class="vc-type">${v.type}</div><div style="margin-top:4px;">${tag(v.status)}</div></div>`).join('')}</div>
+      </div>
+      <div class="card">
+        <h3>Recent Activity <span class="filter" onclick="navigate('activity')">View all ▸</span></h3>
+        ${appData.activities.slice(0, 4).map(a => `<div class="activity-item"><div class="activity-icon ${a.type}">${typeIcon(a.type)}</div><div class="activity-text"><span class="repo">${a.repo}</span> — ${a.message}<br><span class="time">${a.time}</span></div></div>`).join('')}
+      </div>
+    </div>
+
+    <div class="quick-actions">
+      <button class="quick-btn" onclick="triggerWorkflow('全量 UT 扫描')">🧪 全量 UT 扫描</button>
+      <button class="quick-btn" onclick="triggerWorkflow('安全扫描')">🛡️ 安全扫描</button>
+      <button class="quick-btn" onclick="triggerWorkflow('AI PR Review')">🔍 AI PR Review</button>
+      <button class="quick-btn" onclick="triggerWorkflow('Wiz 扫描')">🔐 Wiz 扫描</button>
+    </div>
+
+    <div class="card" style="margin-bottom:24px;">
+      <h3>Repository Coverage Detail</h3>
+      <div class="table-desktop">
+        <table class="table">
+          <thead><tr><th>Repository</th><th>Coverage</th><th>Change</th><th>Confidence</th><th>Security</th><th>Last Scan</th></tr></thead>
+          <tbody>${appData.repos.map(r => {
+            const conf = confLevel(r.confidence);
+            return `<tr onclick="openRepoDetail('${r.name}')"><td><strong>${r.name}</strong></td><td>${r.coverage}%<div class="progress-bar"><div class="fill" style="width:${r.coverage}%;background:${covColor(r.coverage)};"></div></div></td><td><span class="change ${r.change>=0?'up':'down'}">${r.change>=0?'↑':'↓'} ${Math.abs(r.change)}%</span></td><td>${tag(conf.label+' ('+r.confidence+'%)')}</td><td>${tag(r.security)}</td><td>${r.lastScan}</td></tr>`;
+          }).join('')}</tbody>
+        </table>
+      </div>
+      <div class="table-mobile">${appData.repos.map(r => {
+        const conf = confLevel(r.confidence);
+        const cls = r.coverage >= 80 ? '' : r.coverage >= 60 ? 'warn' : 'danger';
+        return `<div class="repo-card ${cls}" onclick="openRepoDetail('${r.name}')"><div class="rc-header"><span class="rc-name">${r.name}</span><span class="rc-coverage" style="color:${covColor(r.coverage)}">${r.coverage}%</span></div><div class="progress-bar"><div class="fill" style="width:${r.coverage}%;background:${covColor(r.coverage)};"></div></div><div class="rc-meta"><span>Confidence: ${conf.label}</span><span>${tag(r.security)}</span><span>${r.lastScan}</span></div></div>`;
+      }).join('')}</div>
+    </div>
+  `;
+}
+
+// ============================================
+// PAGE: AUTO UT
+// ============================================
+function renderAutout() {
+  const avgCov = Math.round(appData.repos.reduce((s, r) => s + r.coverage, 0) / appData.repos.length);
+  const passRate = appData.repos.filter(r => r.coverage >= 80).length;
+  const todayUp = appData.repos.filter(r => r.change > 0).length;
+  const area = document.getElementById('contentArea');
+
+  area.innerHTML = `
+    <div class="stats-row">
+      <div class="stat-card"><div class="label">平均覆盖率</div><div class="value">${avgCov}%</div><div class="change up">↑ 5.2% vs last week</div></div>
+      <div class="stat-card"><div class="label">达标率 (≥80%)</div><div class="value">${passRate}/${appData.repos.length}</div><div class="change neutral">${Math.round(passRate/appData.repos.length*100)}% 达标</div></div>
+      <div class="stat-card"><div class="label">今日覆盖率提升</div><div class="value" style="color:var(--success);">${todayUp}</div><div class="change neutral">个仓库有提升</div></div>
+      <div class="stat-card"><div class="label">平均置信度</div><div class="value">${Math.round(appData.repos.reduce((s, r) => s + r.confidence, 0) / appData.repos.length)}%</div><div class="change neutral">${appData.repos.filter(r=>r.confidence>=85).length} High</div></div>
+    </div>
+
+    <div class="card" style="margin-bottom:24px;">
+      <h3>Coverage Trend by Repo</h3>
+      <div style="height:200px;background:linear-gradient(135deg,#f8fafc,#eef2ff);border-radius:8px;overflow:hidden;">
+        <svg viewBox="0 0 600 200" preserveAspectRatio="none" width="100%" height="100%">
+          <line x1="0" y1="40" x2="600" y2="40" stroke="#e5e7eb" stroke-width="0.5"/>
+          <line x1="0" y1="80" x2="600" y2="80" stroke="#e5e7eb" stroke-width="0.5"/>
+          <line x1="0" y1="120" x2="600" y2="120" stroke="#e5e7eb" stroke-width="0.5"/>
+          <text x="5" y="38" fill="#9ca3af" font-size="9">100%</text>
+          <text x="5" y="78" fill="#9ca3af" font-size="9">75%</text>
+          <text x="5" y="118" fill="#9ca3af" font-size="9">50%</text>
+          <line x1="40" y1="60" x2="600" y2="60" stroke="#f59e0b" stroke-width="1" stroke-dasharray="5,5"/>
+          <text x="550" y="55" fill="#f59e0b" font-size="8">Target: 80%</text>
+          ${appData.repos.slice(0, 4).map((r, i) => {
+            const colors = ['#6366f1', '#22c55e', '#f59e0b', '#ef4444'];
+            const pts = r.trend.map((v, j) => `${j * 50 + 15},${150 - (v/100)*140}`).join(' ');
+            return `<polyline fill="none" stroke="${colors[i]}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" points="${pts}"/>`;
+          }).join('')}
+        </svg>
+      </div>
+      <div style="display:flex;gap:16px;margin-top:8px;font-size:11px;">
+        ${appData.repos.slice(0, 4).map((r, i) => {
+          const colors = ['#6366f1', '#22c55e', '#f59e0b', '#ef4444'];
+          return `<span><span style="display:inline-block;width:10px;height:3px;background:${colors[i]};margin-right:4px;vertical-align:middle;"></span>${r.name}</span>`;
+        }).join('')}
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>All Repos</h3>
+      <div class="table-desktop">
+        <table class="table">
+          <thead><tr><th>Repository</th><th>Coverage</th><th>Change</th><th>Confidence</th><th>Last Scan</th></tr></thead>
+          <tbody>${appData.repos.map(r => {
+            const conf = confLevel(r.confidence);
+            return `<tr onclick="openRepoDetail('${r.name}')"><td><strong>${r.name}</strong></td><td>${r.coverage}%<div class="progress-bar"><div class="fill" style="width:${r.coverage}%;background:${covColor(r.coverage)};"></div></div></td><td><span class="change ${r.change>=0?'up':'down'}">${r.change>=0?'↑':'↓'} ${Math.abs(r.change)}%</span></td><td>${tag(conf.label+' ('+r.confidence+'%)')}</td><td>${r.lastScan}</td></tr>`;
+          }).join('')}</tbody>
+        </table>
+      </div>
+      <div class="table-mobile">${appData.repos.map(r => {
+        const conf = confLevel(r.confidence);
+        const cls = r.coverage >= 80 ? '' : r.coverage >= 60 ? 'warn' : 'danger';
+        return `<div class="repo-card ${cls}" onclick="openRepoDetail('${r.name}')"><div class="rc-header"><span class="rc-name">${r.name}</span><span class="rc-coverage" style="color:${covColor(r.coverage)}">${r.coverage}%</span></div><div class="progress-bar"><div class="fill" style="width:${r.coverage}%;background:${covColor(r.coverage)};"></div></div><div class="rc-meta"><span>Confidence: ${conf.label}</span><span>${r.lastScan}</span></div></div>`;
+      }).join('')}</div>
+    </div>
+  `;
+}
+
+// ============================================
+// PAGE: SECURITY
+// ============================================
+function renderSecurity() {
+  const total = appData.vulns.length;
+  const open = appData.vulns.filter(v => v.status !== 'Fixed').length;
+  const fixed = appData.vulns.filter(v => v.status === 'Fixed').length;
+  const critical = appData.vulns.filter(v => v.severity === 'Critical' && v.status !== 'Fixed').length;
+  const area = document.getElementById('contentArea');
+
+  const filtered = state.vulnFilter === 'all' ? appData.vulns : appData.vulns.filter(v => {
+    if (state.vulnFilter === 'open') return v.status !== 'Fixed';
+    return v.severity.toLowerCase() === state.vulnFilter;
+  });
+
+  area.innerHTML = `
+    <div class="stats-row">
+      <div class="stat-card"><div class="label">总漏洞数</div><div class="value">${total}</div><div class="change neutral">${fixed} 已修复</div></div>
+      <div class="stat-card"><div class="label">未修复</div><div class="value" style="color:var(--danger);">${open}</div><div class="change down">↑ ${critical} Critical</div></div>
+      <div class="stat-card"><div class="label">已修复</div><div class="value" style="color:var(--success);">${fixed}</div><div class="change up">修复率 ${Math.round(fixed/total*100)}%</div></div>
+      <div class="stat-card"><div class="label">扫描次数 (本周)</div><div class="value">24</div><div class="change neutral">日均 3.4 次</div></div>
+    </div>
+
+    <div class="card" style="margin-bottom:24px;">
+      <h3>Vulnerability Distribution</h3>
+      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:16px;padding:12px 0;">
+        ${['Critical','High','Medium','Low'].map(s => {
+          const count = appData.vulns.filter(v => v.severity === s).length;
+          const openCount = appData.vulns.filter(v => v.severity === s && v.status !== 'Fixed').length;
+          const colors = { Critical:'var(--danger)', High:'#f97316', Medium:'var(--warning)', Low:'var(--info)' };
+          return `<div style="text-align:center;"><div style="font-size:28px;font-weight:700;color:${colors[s]}">${count}</div><div style="font-size:12px;color:var(--text-secondary);">${s}</div><div style="font-size:11px;color:var(--danger);margin-top:2px;">${openCount} open</div></div>`;
+        }).join('')}
+      </div>
+    </div>
+
+    <div class="quick-actions">
+      <button class="quick-btn" onclick="triggerWorkflow('Wiz 全量扫描')">🔐 Wiz 全量扫描</button>
+      <button class="quick-btn" onclick="triggerWorkflow('Snyk 扫描')">🛡️ Snyk 扫描</button>
+      <button class="quick-btn" onclick="triggerWorkflow('SCA 构建扫描')">📦 SCA 构建扫描</button>
+    </div>
+
+    <div class="card">
+      <h3>Vulnerability List</h3>
+      <div class="filter-chips">
+        <div class="filter-chip ${state.vulnFilter==='all'?'active':''}" onclick="filterVulns('all')">全部 (${appData.vulns.length})</div>
+        <div class="filter-chip ${state.vulnFilter==='open'?'active':''}" onclick="filterVulns('open')">未修复 (${open})</div>
+        <div class="filter-chip ${state.vulnFilter==='critical'?'active':''}" onclick="filterVulns('critical')">Critical</div>
+        <div class="filter-chip ${state.vulnFilter==='high'?'active':''}" onclick="filterVulns('high')">High</div>
+        <div class="filter-chip ${state.vulnFilter==='medium'?'active':''}" onclick="filterVulns('medium')">Medium</div>
+        <div class="filter-chip ${state.vulnFilter==='low'?'active':''}" onclick="filterVulns('low')">Low</div>
+      </div>
+      <div class="table-desktop">
+        <table class="table">
+          <thead><tr><th>Repo</th><th>Severity</th><th>Type</th><th>Status</th><th>Discovered</th></tr></thead>
+          <tbody>${filtered.map(v => `<tr><td>${v.repo}</td><td>${tag(v.severity)}</td><td>${v.type}</td><td>${tag(v.status)}</td><td>${v.discovered}</td></tr>`).join('')}</tbody>
+        </table>
+      </div>
+      <div class="table-mobile">${filtered.map(v => `<div class="vuln-card ${v.severity.toLowerCase()}"><div class="vc-top"><span class="vc-repo">${v.repo}</span>${tag(v.severity)}</div><div class="vc-type">${v.type}</div><div style="margin-top:4px;display:flex;justify-content:space-between;">${tag(v.status)}<span class="vc-time">${v.discovered}</span></div></div>`).join('')}</div>
+    </div>
+  `;
+}
+
+function filterVulns(filter) {
+  state.vulnFilter = filter;
+  renderSecurity();
+}
+
+// ============================================
+// PAGE: AI PR REVIEW
+// ============================================
+function renderReview() {
+  const totalIssues = appData.prs.reduce((s, p) => s + p.issues, 0);
+  const totalSuggestions = appData.prs.reduce((s, p) => s + p.suggestions, 0);
+  const area = document.getElementById('contentArea');
+
+  const filtered = state.prFilter === 'all' ? appData.prs : appData.prs.filter(p => {
+    if (state.prFilter === 'issues') return p.issues > 0;
+    return p.status.toLowerCase().replace(/\s/g, '') === state.prFilter.replace(/\s/g, '');
+  });
+
+  area.innerHTML = `
+    <div class="stats-row">
+      <div class="stat-card"><div class="label">本周 PR Reviews</div><div class="value">${appData.prs.length}</div><div class="change up">↑ 12% vs last week</div></div>
+      <div class="stat-card"><div class="label">发现问题数</div><div class="value" style="color:var(--danger);">${totalIssues}</div><div class="change neutral">${appData.prs.filter(p=>p.issues>0).length} 个 PR 有问题</div></div>
+      <div class="stat-card"><div class="label">建议总数</div><div class="value">${totalSuggestions}</div><div class="change neutral">平均 ${Math.round(totalSuggestions/appData.prs.length)}/PR</div></div>
+      <div class="stat-card"><div class="label">Clean PR 率</div><div class="value" style="color:var(--success);">${Math.round(appData.prs.filter(p=>p.status==='Clean').length/appData.prs.length*100)}%</div><div class="change up">${appData.prs.filter(p=>p.status==='Clean').length}/${appData.prs.length} 通过</div></div>
+    </div>
+
+    <div class="quick-actions">
+      <button class="quick-btn" onclick="triggerWorkflow('AI PR Review (当前PRs)')">🔍 扫描所有 Open PRs</button>
+    </div>
+
+    <div class="card">
+      <h3>PR Review List</h3>
+      <div class="filter-chips">
+        <div class="filter-chip ${state.prFilter==='all'?'active':''}" onclick="filterPRs('all')">全部 (${appData.prs.length})</div>
+        <div class="filter-chip ${state.prFilter==='issues'?'active':''}" onclick="filterPRs('issues')">有问题 (${appData.prs.filter(p=>p.issues>0).length})</div>
+        <div class="filter-chip ${state.prFilter==='Clean'?'active':''}" onclick="filterPRs('Clean')">Clean</div>
+      </div>
+      <div class="table-desktop">
+        <table class="table">
+          <thead><tr><th>PR</th><th>Repo</th><th>Author</th><th>Suggestions</th><th>Issues</th><th>Status</th><th>Reviewed</th></tr></thead>
+          <tbody>${filtered.map(p => `<tr onclick="openPRDetail(${p.number})"><td><strong>#${p.number}</strong></td><td>${p.repo}</td><td>${p.author}</td><td>${p.suggestions}</td><td style="color:${p.issues>0?'var(--danger)':'var(--success)'};font-weight:${p.issues>0?'600':'400'}">${p.issues}</td><td>${tag(p.status)}</td><td>${p.reviewedAt}</td></tr>`).join('')}</tbody>
+        </table>
+      </div>
+      <div class="table-mobile">${filtered.map(p => `<div class="pr-card" onclick="openPRDetail(${p.number})"><div class="pc-top"><span class="pc-title">#${p.number} — ${p.repo}</span>${tag(p.status)}</div><div class="pc-meta"><span>${p.author}</span><span>${p.suggestions} 建议</span><span style="color:${p.issues>0?'var(--danger)':'var(--success)'}">${p.issues} 问题</span><span>${p.reviewedAt}</span></div></div>`).join('')}</div>
+    </div>
+  `;
+}
+
+function filterPRs(filter) {
+  state.prFilter = filter;
+  renderReview();
+}
+
+function openPRDetail(num) {
+  const pr = appData.prs.find(p => p.number === num);
+  if (!pr) return;
+  const body = `
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px;font-size:13px;">
+      <div><span style="color:var(--text-secondary);">Repo:</span> <strong>${pr.repo}</strong></div>
+      <div><span style="color:var(--text-secondary);">Author:</span> <strong>${pr.author}</strong></div>
+      <div><span style="color:var(--text-secondary);">Suggestions:</span> ${pr.suggestions}</div>
+      <div><span style="color:var(--text-secondary);">Issues:</span> <strong style="color:${pr.issues>0?'var(--danger)':'var(--success)'}">${pr.issues}</strong></div>
+      <div><span style="color:var(--text-secondary);">Status:</span> ${tag(pr.status)}</div>
+      <div><span style="color:var(--text-secondary);">Reviewed:</span> ${pr.reviewedAt}</div>
+    </div>
+    ${pr.comments.length ? `
+      <div style="font-size:12px;font-weight:600;margin-bottom:8px;">AI Review Comments</div>
+      ${pr.comments.map((c, i) => `<div style="padding:10px;background:var(--bg);border-radius:8px;margin-bottom:8px;font-size:12px;border-left:3px solid ${c.startsWith('Bug')?'var(--danger)':'var(--warning)'}">${c}</div>`).join('')}
+    ` : '<div style="text-align:center;color:var(--success);padding:20px;">✅ No issues found — PR looks clean!</div>'}
+  `;
+  openModal(`PR #${pr.number} Review Details`, body, `<button class="modal-btn" onclick="closeModal()">关闭</button><button class="modal-btn primary" onclick="closeModal()">在 GitHub 查看 PR</button>`);
+}
+
+// ============================================
+// PAGE: ACTIVITY
+// ============================================
+function renderActivity() {
+  const area = document.getElementById('contentArea');
+  const filtered = state.activityFilter === 'all' ? appData.activities : appData.activities.filter(a => a.type === state.activityFilter);
+
+  area.innerHTML = `
+    <div class="stats-row" style="grid-template-columns:repeat(4,1fr);">
+      <div class="stat-card"><div class="label">UT 事件</div><div class="value" style="font-size:22px;">${appData.activities.filter(a=>a.type==='ut').length}</div></div>
+      <div class="stat-card"><div class="label">安全事件</div><div class="value" style="font-size:22px;">${appData.activities.filter(a=>a.type==='security').length}</div></div>
+      <div class="stat-card"><div class="label">PR Review</div><div class="value" style="font-size:22px;">${appData.activities.filter(a=>a.type==='pr').length}</div></div>
+      <div class="stat-card"><div class="label">监控事件</div><div class="value" style="font-size:22px;">${appData.activities.filter(a=>a.type==='monitor').length}</div></div>
+    </div>
+
+    <div class="card">
+      <h3>Activity Timeline</h3>
+      <div class="filter-chips">
+        <div class="filter-chip ${state.activityFilter==='all'?'active':''}" onclick="filterActivity('all')">全部</div>
+        <div class="filter-chip ${state.activityFilter==='ut'?'active':''}" onclick="filterActivity('ut')">🧪 Auto UT</div>
+        <div class="filter-chip ${state.activityFilter==='security'?'active':''}" onclick="filterActivity('security')">🛡️ Security</div>
+        <div class="filter-chip ${state.activityFilter==='pr'?'active':''}" onclick="filterActivity('pr')">🔍 PR Review</div>
+        <div class="filter-chip ${state.activityFilter==='monitor'?'active':''}" onclick="filterActivity('monitor')">📡 Monitoring</div>
+      </div>
+      <div style="position:relative;padding-left:24px;">
+        <div style="position:absolute;left:8px;top:0;bottom:0;width:2px;background:var(--border);"></div>
+        ${filtered.map(a => `<div style="position:relative;margin-bottom:4px;"><div style="position:absolute;left:-20px;top:10px;width:12px;height:12px;border-radius:50%;background:${{ut:'var(--info)',security:'var(--danger)',pr:'var(--success)',monitor:'var(--warning)'}[a.type]};border:2px solid var(--card);"></div><div class="activity-item" style="border-bottom:none;padding:10px 0;"><div class="activity-icon ${a.type}">${typeIcon(a.type)}</div><div class="activity-text"><span class="repo">${a.repo}</span> — ${a.message}<br><span class="time">${a.time}</span></div></div></div>`).join('')}
+      </div>
+    </div>
+  `;
+}
+
+function filterActivity(filter) {
+  state.activityFilter = filter;
+  renderActivity();
+}
+
+function setTimeRange(el, range) {
+  state.timeRange = range;
+  el.parentElement.querySelectorAll('.filter-chip').forEach(c => c.classList.remove('active'));
+  el.classList.add('active');
+  showToast(`切换到 ${range} 视图`, 'info');
+}
+
+// ============================================
+// SIDEBAR TOGGLE (Mobile)
+// ============================================
+document.getElementById('menuToggle').addEventListener('click', () => {
+  document.getElementById('sidebar').classList.toggle('open');
+});
+
+// Close sidebar when clicking outside on mobile
+document.addEventListener('click', (e) => {
+  const sidebar = document.getElementById('sidebar');
+  const toggle = document.getElementById('menuToggle');
+  if (window.innerWidth <= 768 && sidebar.classList.contains('open') && !sidebar.contains(e.target) && e.target !== toggle) {
+    sidebar.classList.remove('open');
+  }
+});
+
+// ============================================
+// START
+// ============================================
+init();
+</script>
+</body>
+</html>
